@@ -1,0 +1,25 @@
+{
+  "onSave": false,
+  "onSaveIndividual": true,
+  "watchExternal": false,
+  "debounceMs": 300,
+  "notification": false,
+  "sites": [
+    {
+      "name": "default",
+      "localPath": "${workspaceRoot}/",
+      "remotePath": "user@remote-host:/path/to/remote/",
+      "flags": ["-avz"],
+      "delete": false,
+      "exclude": [
+        ".git",
+        ".zed",
+        ".vscode",
+        "node_modules",
+        "target",
+        "*.log"
+      ],
+      "include": []
+    }
+  ]
+}

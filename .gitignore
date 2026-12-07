@@ -1,0 +1,8 @@
+/target/
+/server/target/
+/extension.wasm
+/grammars/
+*.wasm
+.DS_Store
+.zed/.rsync-paused
+.zed/rsync.log

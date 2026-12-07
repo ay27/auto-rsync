@@ -1,0 +1,48 @@
+id = "zed-rsync"
+name = "Sync Rsync"
+version = "0.1.0"
+schema_version = 1
+authors = ["ay27 <jinmian.y@gmail.com>"]
+description = "Auto-sync project files to remote servers via rsync on save (Sync-Rsync compatible)."
+repository = "https://github.com/ay27/zed-rsync"
+
+[lib]
+kind = "Rust"
+version = "0.7.0"
+
+[language_servers.zed-rsync]
+name = "Zed Rsync"
+languages = [
+    "Plain Text",
+    "Bash",
+    "C",
+    "C++",
+    "C#",
+    "CSS",
+    "Dockerfile",
+    "Go",
+    "HTML",
+    "Java",
+    "JavaScript",
+    "JSON",
+    "JSONC",
+    "Kotlin",
+    "Lua",
+    "Makefile",
+    "Markdown",
+    "PHP",
+    "Python",
+    "Ruby",
+    "Rust",
+    "SCSS",
+    "Shell Script",
+    "SQL",
+    "Swift",
+    "TOML",
+    "TSX",
+    "TypeScript",
+    "Vue",
+    "XML",
+    "YAML",
+    "Zig",
+]
