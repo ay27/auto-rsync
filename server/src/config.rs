@@ -266,9 +266,9 @@ fn read_zed_settings_lsp_overlay(workspace_root: &Path) -> Result<Option<Value>,
         return Ok(None);
     }
     let val = parse_jsonc_value(&settings_path)?;
-    let overlay = val
-        .get("lsp")
-        .and_then(|v| v.get("zed-rsync"))
+    let lsp = val.get("lsp");
+    let overlay = lsp
+        .and_then(|v| v.get("sync-rsync").or_else(|| v.get("zed-rsync")))
         .and_then(|v| v.get("settings"))
         .cloned();
     Ok(overlay)
@@ -813,12 +813,12 @@ mod tests {
         assert!(cfg2.on_save);
         assert!(!cfg2.on_save_individual);
 
-        // .zed/settings.json overlay applies on top
+        // .zed/settings.json overlay applies on top (supports both lsp.sync-rsync and legacy lsp.zed-rsync)
         fs::write(
             dir.path().join(".zed/settings.json"),
             r#"{
                 "lsp": {
-                    "zed-rsync": {
+                    "sync-rsync": {
                         "settings": {
                             "watchExternal": true,
                             "debounceMs": 500
@@ -831,6 +831,22 @@ mod tests {
         let cfg3 = load_config(dir.path(), None).unwrap().unwrap();
         assert!(cfg3.watch_external);
         assert_eq!(cfg3.debounce_ms, 500);
+
+        fs::write(
+            dir.path().join(".zed/settings.json"),
+            r#"{
+                "lsp": {
+                    "zed-rsync": {
+                        "settings": {
+                            "debounceMs": 750
+                        }
+                    }
+                }
+            }"#,
+        )
+        .unwrap();
+        let cfg4 = load_config(dir.path(), None).unwrap().unwrap();
+        assert_eq!(cfg4.debounce_ms, 750);
     }
 
     #[test]

@@ -6,7 +6,7 @@
 
 由于 Zed 当前的扩展 API（`zed_extension_api 0.7.0`）尚未开放通用 `onSave` 钩子、自定义侧边栏菜单或独立状态栏灯图标，本插件采用 **`wakatime/zed-wakatime` 同款架构**：
 
-- **Zed Wasm 扩展（仓库根目录）**：向 Zed 注册轻量 LSP，并透传工作区 shell 环境（`rsync`、`ssh`、`SSH_AUTH_SOCK`）与 `lsp.zed-rsync.settings`。
+- **Zed Wasm 扩展（仓库根目录，扩展 ID 为 `sync-rsync`）**：向 Zed 注册轻量 LSP（`sync-rsync`），透传工作区 shell 环境（`rsync`、`ssh`、`SSH_AUTH_SOCK`）与 `lsp.sync-rsync.settings`；若本机 `PATH` 中没有 `zed-rsync-lsp`，会自动从 GitHub Releases 下载对应平台二进制。
 - **伴生原生二进制 `zed-rsync-lsp`（`server/`）**：
   - **LSP 模式**：监听 Zed 的 `textDocument/didSave`，自动探测配置文件变更热重载（`mtime`），上传时通过底部状态栏 `$/progress` 显示轻量进度提示，**成功时保持静默不弹窗，仅在出错时弹出消息框**。
   - **CLI 与交互式向导模式**：提供 `init`、终端交互式 `config` 向导、全量/单文件 `up` / `down`、`diff-up` / `diff-down` 预览、`pause` / `resume`、`watch`、`status` 和 `schema` 导出。
@@ -23,7 +23,15 @@
 
 ---
 
-## 快速安装（本机）
+## 安装方式
+
+### 方式一：Zed 官方扩展市场（上架后推荐）
+
+在 Zed 扩展页（`Cmd+Shift+P` → `zed: extensions`）搜索 **`Sync Rsync`**（`sync-rsync`）直接安装即可。首次启动会自动从 GitHub Releases 下载对应 macOS / Linux 的 `zed-rsync-lsp` 二进制。
+
+> 若你还希望在终端或 Zed Tasks 里直接调用 `zed-rsync-lsp`（如 `init`、`config`、`status`），可从 [Releases](https://github.com/ay27/zed-rsync/releases) 解压放到 `PATH` 中，或通过本地脚本安装。
+
+### 方式二：本机源码构建安装（Dev Extension）
 
 请确认本机已安装 `rustup`、`cargo` 和 `rsync`，然后执行：
 
@@ -49,7 +57,7 @@ bash scripts/install-local.sh
 
 1. **`.zed/rsync.json`**（Zed 原生主配置，优先级最高）
 2. **`.vscode/settings.json`**（自动提取 `sync-rsync.*` 字段，支持 JSONC 注释与尾随逗号）
-3. **`.zed/settings.json`**（读取 `lsp.zed-rsync.settings` 作为覆盖项；若前两者不存在且此处配了 `sites` 或 `remotePath` 也可独立生效）
+3. **`.zed/settings.json`**（读取 `lsp.sync-rsync.settings`，亦向下兼容 `lsp.zed-rsync.settings` 作为覆盖项；若前两者不存在且此处配了 `sites` 或 `remotePath` 也可独立生效）
 
 如果上述位置均未配置远端目标，`zed-rsync-lsp` 会保持**完全静默休眠**。
 
@@ -188,7 +196,7 @@ zed-rsync-lsp diff-up --workspace /path/to/your/project
 ### 第二步：常见问题与处理方法
 
 1. **按 `Cmd+S` 没有反应（既没进度提示也没同步）**
-   - **确认 LSP 已挂载当前文件类型**：打开 `dev: open language server logs` 看列表里是否有 `zed-rsync`。若你编辑的是冷门后缀文件且不在 [extension.toml](extension.toml) 的 `languages` 列表中，可将对应语言名加入 `extension.toml`，或开启 `"watchExternal": true`。
+   - **确认 LSP 已挂载当前文件类型**：打开 `dev: open language server logs` 看列表里是否有 `sync-rsync`。若你编辑的是冷门后缀文件且不在 [extension.toml](extension.toml) 的 `languages` 列表中，可将对应语言名加入 `extension.toml`，或开启 `"watchExternal": true`。
    - **检查是否被暂停**：运行 `zed-rsync-lsp status`，若显示 `paused: true`，运行 `zed-rsync-lsp resume`（或删除 `.zed/.rsync-paused`）。
    - **检查是否命中了 `exclude`**：命中 `.git`、`node_modules`、`*.log` 等规则的文件会在触发前直接跳过，不会闪烁进度条。
    - **刚升级过 `zed-rsync-lsp` 二进制**：在已打开的 Zed 窗口执行一次 `Cmd+Shift+P` → **`editor: restart language server`**（或重启 Zed），让旧进程切换到新版二进制。
@@ -197,13 +205,13 @@ zed-rsync-lsp diff-up --workspace /path/to/your/project
    - 请确保已更新到最新 `zed-rsync-lsp`（重新执行 `scripts/install-local.sh` 并重启 language server；早期版本曾复用同一 progress token）。
    - 另外，`rsync -avz` 默认按「文件大小 + 秒级修改时间」判断是否跳过：若 1 秒内把文件改成完全相同的字节数，标准 rsync 可能会判定未变化。如需严格按内容校验，可在 `flags` 或 `options` 中加入 `"-c"`（`--checksum`）。
 
-3. **macOS 从程序坞启动 Zed 报找不到 `zed-rsync-lsp`**
-   - macOS 图形化应用默认 `PATH` 较短。插件会依次查找 `worktree.which("zed-rsync-lsp")` 与 `$HOME/.cargo/bin/zed-rsync-lsp`。
-   - 若二进制放在其他路径，可在 `.zed/settings.json` 或 `~/.config/zed/settings.json` 显式指定：
+3. **找不到 `zed-rsync-lsp`（离线环境或自定义二进制路径）**
+   - 扩展依次按 `lsp.sync-rsync.binary.path` → `PATH` 中的 `zed-rsync-lsp` → 自动下载缓存的 GitHub Release 二进制解析。
+   - 若处于离线环境或把二进制放在自定义目录（如 `~/.cargo/bin/zed-rsync-lsp`），可在 `.zed/settings.json` 或 `~/.config/zed/settings.json` 显式指定：
      ```json
      {
        "lsp": {
-         "zed-rsync": {
+         "sync-rsync": {
            "binary": {
              "path": "/absolute/path/to/zed-rsync-lsp",
              "arguments": ["lsp"]

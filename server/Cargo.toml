@@ -2,7 +2,8 @@
 name = "zed-rsync-lsp"
 version = "0.1.0"
 edition = "2021"
-description = "LSP server and CLI runner for the zed-rsync Zed extension"
+license = "MIT"
+description = "LSP server and CLI runner for the Sync Rsync Zed extension"
 
 [dependencies]
 clap = { version = "4", features = ["derive"] }
