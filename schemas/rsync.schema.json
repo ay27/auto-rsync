@@ -92,6 +92,13 @@
             { "type": "array", "items": { "type": "string" } }
           ]
         },
+        "args": {
+          "description": "Alias/extra raw arguments passed to rsync (VSCode sync-rsync.args compatibility, e.g. [\"--mkpath\"]).",
+          "oneOf": [
+            { "type": "string" },
+            { "type": "array", "items": { "type": "string" } }
+          ]
+        },
         "chmod": {
           "type": "string",
           "description": "Value passed to --chmod=..."
@@ -181,6 +188,12 @@
     "shell": { "type": "string" },
     "executable": { "type": "string", "default": "rsync" },
     "options": {
+      "oneOf": [
+        { "type": "string" },
+        { "type": "array", "items": { "type": "string" } }
+      ]
+    },
+    "args": {
       "oneOf": [
         { "type": "string" },
         { "type": "array", "items": { "type": "string" } }

@@ -418,3 +418,133 @@ fn e2e_lsp_hot_reloads_on_external_config_edit() {
     };
     assert!(status.success());
 }
+
+#[test]
+fn e2e_lsp_consecutive_saves_create_fresh_progress_tokens() {
+    let local = TempDir::new().unwrap();
+    let remote = TempDir::new().unwrap();
+    write_config(local.path(), remote.path(), false);
+
+    fs::create_dir_all(local.path().join("src")).unwrap();
+    let file_path = local.path().join("src/counter.txt");
+    fs::write(&file_path, "save-1\n").unwrap();
+
+    let mut child = Command::new(bin())
+        .arg("lsp")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+
+    let mut stdin = child.stdin.take().unwrap();
+    let stdout = child.stdout.take().unwrap();
+    let mut reader = BufReader::new(stdout);
+
+    send_lsp_msg(
+        &mut stdin,
+        &json!({
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "initialize",
+            "params": {
+                "rootUri": format!("file://{}", local.path().display()),
+                "capabilities": { "window": { "workDoneProgress": true } }
+            }
+        }),
+    );
+    let _ = read_lsp_msg(&mut reader).expect("initialize response");
+    send_lsp_msg(
+        &mut stdin,
+        &json!({ "jsonrpc": "2.0", "method": "initialized", "params": {} }),
+    );
+
+    let mut created_tokens = Vec::new();
+    let mut show_message_count = 0usize;
+
+    for payload in ["save-1\n", "save-2-updated\n"] {
+        fs::write(&file_path, payload).unwrap();
+        send_lsp_msg(
+            &mut stdin,
+            &json!({
+                "jsonrpc": "2.0",
+                "method": "textDocument/didSave",
+                "params": { "textDocument": { "uri": format!("file://{}", file_path.display()) } }
+            }),
+        );
+
+        let mut saw_create = false;
+        let mut saw_begin = false;
+        let mut saw_end = false;
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while Instant::now() < deadline {
+            let msg = read_lsp_msg(&mut reader).unwrap();
+            let method = msg.get("method").and_then(|m| m.as_str()).unwrap_or("");
+            if method == "window/workDoneProgress/create" {
+                saw_create = true;
+                if let Some(tok) = msg["params"]["token"].as_str() {
+                    created_tokens.push(tok.to_string());
+                }
+                let id = msg.get("id").cloned().unwrap();
+                send_lsp_msg(&mut stdin, &json!({ "jsonrpc": "2.0", "id": id, "result": null }));
+            } else if method == "window/showMessage" {
+                show_message_count += 1;
+            } else if method == "$/progress" {
+                match msg["params"]["value"]["kind"].as_str() {
+                    Some("begin") => saw_begin = true,
+                    Some("end") => {
+                        saw_end = true;
+                        break;
+                    }
+                    _ => {}
+                }
+            }
+        }
+        assert!(
+            saw_create && saw_begin && saw_end,
+            "expected create+begin+end for payload {:?}",
+            payload
+        );
+        assert_eq!(
+            fs::read_to_string(remote.path().join("src/counter.txt")).unwrap(),
+            payload
+        );
+    }
+
+    assert_eq!(created_tokens.len(), 2);
+    assert_ne!(
+        created_tokens[0], created_tokens[1],
+        "each sync run must use a fresh progress token"
+    );
+    assert_eq!(show_message_count, 0);
+
+    send_lsp_msg(
+        &mut stdin,
+        &json!({ "jsonrpc": "2.0", "id": 99, "method": "shutdown", "params": null }),
+    );
+    loop {
+        let msg = read_lsp_msg(&mut reader).unwrap();
+        if msg.get("id") == Some(&json!(99)) {
+            break;
+        }
+    }
+    send_lsp_msg(
+        &mut stdin,
+        &json!({ "jsonrpc": "2.0", "method": "exit", "params": null }),
+    );
+    drop(stdin);
+
+    let wait_deadline = Instant::now() + Duration::from_secs(5);
+    let status = loop {
+        match child.try_wait().unwrap() {
+            Some(s) => break s,
+            None if Instant::now() < wait_deadline => std::thread::sleep(Duration::from_millis(50)),
+            None => {
+                let _ = child.kill();
+                let _ = child.wait();
+                panic!("LSP did not exit cleanly");
+            }
+        }
+    };
+    assert!(status.success());
+}

@@ -344,7 +344,8 @@ fn build_config_from_object(
     let default_executable = get_str(obj, &["executable"])
         .map(|s| expand_vars(&s, workspace_root))
         .unwrap_or_else(|| "rsync".to_string());
-    let default_options = get_options_vec(obj.get("options"));
+    let mut default_options = get_options_vec(obj.get("options"));
+    default_options.extend(get_options_vec(obj.get("args")));
     let default_chmod = get_str(obj, &["chmod"]);
     let default_chown = get_str(obj, &["chown"]);
     let default_pre_up = parse_hook(obj.get("preSyncUp"));
@@ -392,8 +393,10 @@ fn build_config_from_object(
             let executable = get_str(site_obj, &["executable"])
                 .map(|s| expand_vars(&s, workspace_root))
                 .unwrap_or_else(|| default_executable.clone());
-            let options = if site_obj.contains_key("options") {
-                get_options_vec(site_obj.get("options"))
+            let options = if site_obj.contains_key("options") || site_obj.contains_key("args") {
+                let mut opts = get_options_vec(site_obj.get("options"));
+                opts.extend(get_options_vec(site_obj.get("args")));
+                opts
             } else {
                 default_options.clone()
             };
@@ -850,5 +853,30 @@ mod tests {
         assert!(is_excluded(Path::new("dist/bundle.js"), &include, &exclude));
         assert!(!is_excluded(Path::new("dist/keep.js"), &include, &exclude));
         assert!(!is_excluded(Path::new("src/main.rs"), &include, &exclude));
+    }
+
+    #[test]
+    fn vscode_sync_rsync_args_parsed_into_options() {
+        let dir = TempDir::new().unwrap();
+        fs::create_dir_all(dir.path().join(".vscode")).unwrap();
+        fs::write(
+            dir.path().join(".vscode/settings.json"),
+            r#"{
+                "sync-rsync.sites": [
+                    {
+                        "localPath": "${workspaceRoot}",
+                        "remotePath": "root@host:/app"
+                    }
+                ],
+                "sync-rsync.args": ["--mkpath", "--compress-level=6"]
+            }"#,
+        )
+        .unwrap();
+
+        let cfg = load_config(dir.path(), None).unwrap().unwrap();
+        assert_eq!(
+            cfg.sites[0].options,
+            vec!["--mkpath".to_string(), "--compress-level=6".to_string()]
+        );
     }
 }

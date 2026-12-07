@@ -5,10 +5,9 @@ use crate::watcher::ExternalWatcher;
 use lsp_server::{Connection, Message, Notification, Request, RequestId, Response};
 use percent_encoding::percent_decode_str;
 use serde_json::{json, Value};
-use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicI32, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 use std::thread;
 
 pub fn run_lsp() -> Result<(), String> {
@@ -69,10 +68,8 @@ pub fn run_lsp() -> Result<(), String> {
         }
     };
 
-    let created_tokens = Arc::new(Mutex::new(HashSet::<String>::new()));
     let next_req_id = Arc::new(AtomicI32::new(1));
     let sender = connection.sender.clone();
-    let tokens_for_sink = Arc::clone(&created_tokens);
     let req_id_for_sink = Arc::clone(&next_req_id);
 
     let sink: EventSink = Arc::new(move |event| match event {
@@ -84,7 +81,12 @@ pub fn run_lsp() -> Result<(), String> {
             if !client_supports_progress {
                 return;
             }
-            ensure_progress_token(&sender, &tokens_for_sink, &req_id_for_sink, &token);
+            let id = RequestId::from(req_id_for_sink.fetch_add(1, Ordering::Relaxed));
+            let _ = sender.send(Message::Request(Request::new(
+                id,
+                "window/workDoneProgress/create".to_string(),
+                json!({ "token": token }),
+            )));
             let _ = sender.send(Message::Notification(Notification::new(
                 "$/progress".to_string(),
                 json!({
@@ -449,26 +451,6 @@ fn start_watcher_if_enabled(
             send_log(connection, true, &format!("zed-rsync watcher failed: {}", err));
             None
         }
-    }
-}
-
-fn ensure_progress_token(
-    sender: &crossbeam_channel::Sender<Message>,
-    created: &Arc<Mutex<HashSet<String>>>,
-    next_id: &Arc<AtomicI32>,
-    token: &str,
-) {
-    let already = created
-        .lock()
-        .map(|mut g| !g.insert(token.to_string()))
-        .unwrap_or(false);
-    if !already {
-        let id = RequestId::from(next_id.fetch_add(1, Ordering::Relaxed));
-        let _ = sender.send(Message::Request(Request::new(
-            id,
-            "window/workDoneProgress/create".to_string(),
-            json!({ "token": token }),
-        )));
     }
 }
 

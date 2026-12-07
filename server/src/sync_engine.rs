@@ -7,6 +7,7 @@ use std::collections::{HashMap, HashSet};
 use std::fs::{self, OpenOptions};
 use std::io::Write;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
@@ -304,6 +305,8 @@ pub fn run_sync_for_config(
     Ok(results)
 }
 
+static NEXT_PROGRESS_SEQ: AtomicU64 = AtomicU64::new(1);
+
 #[allow(clippy::too_many_arguments)]
 fn run_single_site(
     cfg: &RsyncConfig,
@@ -340,7 +343,8 @@ fn run_single_site(
         CommandPlan::Run(c) => c,
     };
 
-    let token = format!("zed-rsync:{}", site.name);
+    let seq = NEXT_PROGRESS_SEQ.fetch_add(1, Ordering::Relaxed);
+    let token = format!("zed-rsync:{}:{}", site.name, seq);
     let arrow = match (dry_run, direction) {
         (true, Direction::Up) => "diff ↑",
         (true, Direction::Down) => "diff ↓",
