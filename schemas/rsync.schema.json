@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://raw.githubusercontent.com/ay27/zed-rsync/main/schemas/rsync.schema.json",
-  "title": "zed-rsync Configuration",
+  "$id": "https://raw.githubusercontent.com/ay27/auto-rsync/main/schemas/rsync.schema.json",
+  "title": "auto-rsync Configuration",
   "description": "Configuration schema for .zed/rsync.json (Sync-Rsync compatible)",
   "type": "object",
   "definitions": {

@@ -1,17 +1,17 @@
-id = "sync-rsync"
-name = "Sync Rsync"
+id = "auto-rsync"
+name = "Auto Rsync"
 version = "0.1.0"
 schema_version = 1
 authors = ["ay27 <jinmian.y@gmail.com>"]
 description = "Auto-sync project files to remote servers via rsync on save (Sync-Rsync compatible)."
-repository = "https://github.com/ay27/zed-rsync"
+repository = "https://github.com/ay27/auto-rsync"
 
 [lib]
 kind = "Rust"
 version = "0.7.0"
 
-[language_servers.sync-rsync]
-name = "Sync Rsync"
+[language_servers.auto-rsync]
+name = "Auto Rsync"
 languages = [
     "Plain Text",
     "Bash",

@@ -41,16 +41,16 @@ pub fn run_lsp() -> Result<(), String> {
             "codeActionProvider": true,
             "executeCommandProvider": {
                 "commands": [
-                    "zed-rsync.syncUp",
-                    "zed-rsync.syncUpFile",
-                    "zed-rsync.syncDown",
-                    "zed-rsync.diffUp",
-                    "zed-rsync.togglePause"
+                    "auto-rsync.syncUp",
+                    "auto-rsync.syncUpFile",
+                    "auto-rsync.syncDown",
+                    "auto-rsync.diffUp",
+                    "auto-rsync.togglePause"
                 ]
             }
         },
         "serverInfo": {
-            "name": "zed-rsync-lsp",
+            "name": "auto-rsync-lsp",
             "version": env!("CARGO_PKG_VERSION")
         }
     });
@@ -62,8 +62,8 @@ pub fn run_lsp() -> Result<(), String> {
     let initial_cfg = match load_config(&workspace_root, initial_overlay.as_ref()) {
         Ok(cfg) => cfg,
         Err(err) => {
-            send_log(&connection, true, &format!("zed-rsync config error: {}", err));
-            send_show_message(&connection, true, &format!("zed-rsync config error: {}", err));
+            send_log(&connection, true, &format!("auto-rsync config error: {}", err));
+            send_show_message(&connection, true, &format!("auto-rsync config error: {}", err));
             None
         }
     };
@@ -155,7 +155,7 @@ pub fn run_lsp() -> Result<(), String> {
         send_log(
             &connection,
             false,
-            &format!("zed-rsync active:\n{}", engine.config_summary()),
+            &format!("auto-rsync active:\n{}", engine.config_summary()),
         );
         let _ = cfg;
     }
@@ -260,7 +260,7 @@ fn handle_request(connection: &Connection, req: &Request, engine: &Arc<SyncEngin
                             "kind": "source",
                             "command": {
                                 "title": "Rsync: Sync Current File to Remote",
-                                "command": "zed-rsync.syncUpFile",
+                                "command": "auto-rsync.syncUpFile",
                                 "arguments": [uri]
                             }
                         },
@@ -269,7 +269,7 @@ fn handle_request(connection: &Connection, req: &Request, engine: &Arc<SyncEngin
                             "kind": "source",
                             "command": {
                                 "title": "Rsync: Sync Workspace to Remote",
-                                "command": "zed-rsync.syncUp"
+                                "command": "auto-rsync.syncUp"
                             }
                         },
                         {
@@ -277,7 +277,7 @@ fn handle_request(connection: &Connection, req: &Request, engine: &Arc<SyncEngin
                             "kind": "source",
                             "command": {
                                 "title": "Rsync: Diff Local to Remote (Dry Run)",
-                                "command": "zed-rsync.diffUp"
+                                "command": "auto-rsync.diffUp"
                             }
                         },
                         {
@@ -285,7 +285,7 @@ fn handle_request(connection: &Connection, req: &Request, engine: &Arc<SyncEngin
                             "kind": "source",
                             "command": {
                                 "title": "Rsync: Sync Remote to Local",
-                                "command": "zed-rsync.syncDown"
+                                "command": "auto-rsync.syncDown"
                             }
                         },
                         {
@@ -293,7 +293,7 @@ fn handle_request(connection: &Connection, req: &Request, engine: &Arc<SyncEngin
                             "kind": "source",
                             "command": {
                                 "title": pause_title,
-                                "command": "zed-rsync.togglePause"
+                                "command": "auto-rsync.togglePause"
                             }
                         }
                     ])
@@ -326,16 +326,16 @@ fn handle_request(connection: &Connection, req: &Request, engine: &Arc<SyncEngin
             let eng = Arc::clone(engine);
             let sender = connection.sender.clone();
             thread::spawn(move || match command.as_str() {
-                "zed-rsync.syncUp" => {
+                "auto-rsync.syncUp" => {
                     run_and_report(&eng, &sender, SyncScope::Full, Direction::Up, false);
                 }
-                "zed-rsync.syncDown" => {
+                "auto-rsync.syncDown" => {
                     run_and_report(&eng, &sender, SyncScope::Full, Direction::Down, false);
                 }
-                "zed-rsync.diffUp" => {
+                "auto-rsync.diffUp" => {
                     run_and_report(&eng, &sender, SyncScope::Full, Direction::Up, true);
                 }
-                "zed-rsync.syncUpFile" => {
+                "auto-rsync.syncUpFile" => {
                     if let Some(uri) = args.first().and_then(|v| v.as_str()) {
                         if let Some(path) = uri_to_path(uri) {
                             run_and_report(
@@ -348,7 +348,7 @@ fn handle_request(connection: &Connection, req: &Request, engine: &Arc<SyncEngin
                         }
                     }
                 }
-                "zed-rsync.togglePause" => {
+                "auto-rsync.togglePause" => {
                     let next = !eng.is_paused();
                     match eng.set_paused(next) {
                         Ok(()) => {
@@ -356,7 +356,7 @@ fn handle_request(connection: &Connection, req: &Request, engine: &Arc<SyncEngin
                             send_show_message_via_sender(
                                 &sender,
                                 false,
-                                &format!("zed-rsync auto-sync {}", state),
+                                &format!("auto-rsync auto-sync {}", state),
                             );
                         }
                         Err(err) => {
@@ -419,15 +419,15 @@ fn reload_config_and_watcher(
             send_log(
                 connection,
                 false,
-                &format!("zed-rsync config reloaded:\n{}", engine.config_summary()),
+                &format!("auto-rsync config reloaded:\n{}", engine.config_summary()),
             );
         }
         Err(err) => {
-            send_log(connection, true, &format!("zed-rsync config reload error: {}", err));
+            send_log(connection, true, &format!("auto-rsync config reload error: {}", err));
             send_show_message(
                 connection,
                 true,
-                &format!("zed-rsync config reload error: {}", err),
+                &format!("auto-rsync config reload error: {}", err),
             );
         }
     }
@@ -444,11 +444,11 @@ fn start_watcher_if_enabled(
     }
     match ExternalWatcher::start(cfg, engine) {
         Ok(w) => {
-            send_log(connection, false, "zed-rsync external watcher started");
+            send_log(connection, false, "auto-rsync external watcher started");
             Some(w)
         }
         Err(err) => {
-            send_log(connection, true, &format!("zed-rsync watcher failed: {}", err));
+            send_log(connection, true, &format!("auto-rsync watcher failed: {}", err));
             None
         }
     }

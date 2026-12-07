@@ -16,9 +16,9 @@ use sync_engine::{EventSink, SyncEngine, SyncEvent};
 
 #[derive(Parser)]
 #[command(
-    name = "zed-rsync-lsp",
+    name = "auto-rsync-lsp",
     version,
-    about = "LSP server and CLI runner for the zed-rsync Zed extension"
+    about = "LSP server and CLI runner for the Auto Rsync Zed extension"
 )]
 struct Cli {
     #[command(subcommand)]
@@ -187,14 +187,14 @@ fn run(cli: Cli) -> Result<i32, String> {
             let root = canonical_workspace(&workspace)?;
             let engine = SyncEngine::new(root, None, Arc::new(|_| {}));
             engine.set_paused(true)?;
-            println!("zed-rsync paused.");
+            println!("auto-rsync paused.");
             Ok(0)
         }
         Commands::Resume { workspace } => {
             let root = canonical_workspace(&workspace)?;
             let engine = SyncEngine::new(root, None, Arc::new(|_| {}));
             engine.set_paused(false)?;
-            println!("zed-rsync resumed.");
+            println!("auto-rsync resumed.");
             Ok(0)
         }
         Commands::Init {
@@ -233,7 +233,7 @@ fn run(cli: Cli) -> Result<i32, String> {
         Commands::Watch { workspace } => {
             let root = canonical_workspace(&workspace)?;
             let mut cfg = load_config(&root, None)?
-                .ok_or_else(|| "No zed-rsync configuration found in workspace.".to_string())?;
+                .ok_or_else(|| "No auto-rsync configuration found in workspace.".to_string())?;
             cfg.watch_external = true;
             let sink: EventSink = Arc::new(|ev| match ev {
                 SyncEvent::Log { is_error, message } => {
@@ -277,7 +277,7 @@ fn run_cli_sync(
 ) -> Result<i32, String> {
     let root = canonical_workspace(workspace)?;
     let cfg = load_config(&root, None)?
-        .ok_or_else(|| "No zed-rsync configuration found (.zed/rsync.json or .vscode/settings.json).".to_string())?;
+        .ok_or_else(|| "No auto-rsync configuration found (.zed/rsync.json or .vscode/settings.json).".to_string())?;
     let registry = ProcessRegistry::new();
     let results = sync_engine::run_sync_for_config(
         &cfg,

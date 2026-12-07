@@ -32,18 +32,18 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: server
-      - name: Build zed-rsync-lsp (${{ matrix.target }})
+      - name: Build auto-rsync-lsp (${{ matrix.target }})
         working-directory: server
         run: cargo build --release --target ${{ matrix.target }}
       - name: Package release archive
         run: |
-          tar -czf "zed-rsync-lsp-${{ matrix.target }}.tar.gz" \
+          tar -czf "auto-rsync-lsp-${{ matrix.target }}.tar.gz" \
             -C "server/target/${{ matrix.target }}/release" \
-            zed-rsync-lsp
+            auto-rsync-lsp
       - uses: actions/upload-artifact@v4
         with:
-          name: zed-rsync-lsp-${{ matrix.target }}
-          path: zed-rsync-lsp-${{ matrix.target }}.tar.gz
+          name: auto-rsync-lsp-${{ matrix.target }}
+          path: auto-rsync-lsp-${{ matrix.target }}.tar.gz
 
   publish-release:
     needs: build-server

@@ -214,7 +214,7 @@ impl SyncEngine {
         site_filter: Option<&str>,
     ) -> Result<Vec<SyncResult>, String> {
         let Some(cfg) = self.get_config() else {
-            return Err("No zed-rsync configuration found in this workspace.".to_string());
+            return Err("No auto-rsync configuration found in this workspace.".to_string());
         };
         run_sync_for_config(
             &cfg,
@@ -233,12 +233,12 @@ impl SyncEngine {
 
     pub fn config_summary(&self) -> String {
         match self.get_config() {
-            None => "zed-rsync: unconfigured (idle)".to_string(),
+            None => "auto-rsync: unconfigured (idle)".to_string(),
             Some(cfg) => {
                 let src = match &cfg.source {
                     ConfigSource::ZedRsyncJson(p) => p.display().to_string(),
                     ConfigSource::VscodeSettings(p) => p.display().to_string(),
-                    ConfigSource::ZedLspSettings => ".zed/settings.json (lsp.zed-rsync)".to_string(),
+                    ConfigSource::ZedLspSettings => ".zed/settings.json (lsp.auto-rsync)".to_string(),
                 };
                 let sites: Vec<String> = cfg
                     .sites
@@ -344,7 +344,7 @@ fn run_single_site(
     };
 
     let seq = NEXT_PROGRESS_SEQ.fetch_add(1, Ordering::Relaxed);
-    let token = format!("zed-rsync:{}:{}", site.name, seq);
+    let token = format!("auto-rsync:{}:{}", site.name, seq);
     let arrow = match (dry_run, direction) {
         (true, Direction::Up) => "diff ↑",
         (true, Direction::Down) => "diff ↓",
@@ -363,7 +363,7 @@ fn run_single_site(
     if let Some(s) = sink {
         s(SyncEvent::ProgressBegin {
             token: token.clone(),
-            title: "zed-rsync".to_string(),
+            title: "auto-rsync".to_string(),
             message: action,
         });
     }
@@ -406,10 +406,10 @@ fn run_single_site(
                 });
                 if !res.success() {
                     let summary = if res.stderr.trim().is_empty() {
-                        format!("zed-rsync [{}] failed (exit {:?})", site.name, res.exit_code)
+                        format!("auto-rsync [{}] failed (exit {:?})", site.name, res.exit_code)
                     } else {
                         format!(
-                            "zed-rsync [{}] failed: {}",
+                            "auto-rsync [{}] failed: {}",
                             site.name,
                             res.stderr.lines().next().unwrap_or("unknown error")
                         )
@@ -422,7 +422,7 @@ fn run_single_site(
                     s(SyncEvent::Notify {
                         is_error: false,
                         message: format!(
-                            "zed-rsync [{}] synced in {}ms",
+                            "auto-rsync [{}] synced in {}ms",
                             site.name, res.duration_ms
                         ),
                     });
@@ -452,7 +452,7 @@ fn run_single_site(
                 });
                 s(SyncEvent::Notify {
                     is_error: true,
-                    message: format!("zed-rsync [{}]: {}", site.name, err),
+                    message: format!("auto-rsync [{}]: {}", site.name, err),
                 });
                 s(SyncEvent::ProgressEnd {
                     token,

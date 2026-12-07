@@ -1,9 +1,9 @@
 [package]
-name = "zed-rsync-lsp"
+name = "auto-rsync-lsp"
 version = "0.1.0"
 edition = "2021"
 license = "MIT"
-description = "LSP server and CLI runner for the Sync Rsync Zed extension"
+description = "LSP server and CLI runner for the Auto Rsync Zed extension"
 
 [dependencies]
 clap = { version = "4", features = ["derive"] }

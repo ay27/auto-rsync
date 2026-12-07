@@ -3,13 +3,13 @@ use zed_extension_api::{
     self as zed, serde_json, settings::LspSettings, LanguageServerId, Result, Worktree,
 };
 
-struct SyncRsyncExtension {
+struct AutoRsyncExtension {
     cached_binary_path: Option<String>,
 }
 
-impl SyncRsyncExtension {
-    const BINARY_NAME: &'static str = "zed-rsync-lsp";
-    const GITHUB_REPO: &'static str = "ay27/zed-rsync";
+impl AutoRsyncExtension {
+    const BINARY_NAME: &'static str = "auto-rsync-lsp";
+    const GITHUB_REPO: &'static str = "ay27/auto-rsync";
 
     fn language_server_binary_path(
         &mut self,
@@ -41,14 +41,14 @@ impl SyncRsyncExtension {
             zed::Architecture::Aarch64 => "aarch64",
             zed::Architecture::X8664 => "x86_64",
             zed::Architecture::X86 => {
-                return Err("zed-rsync-lsp does not provide prebuilt binaries for 32-bit x86".to_string());
+                return Err("auto-rsync-lsp does not provide prebuilt binaries for 32-bit x86".to_string());
             }
         };
         let os_str = match os {
             zed::Os::Mac => "apple-darwin",
             zed::Os::Linux => "unknown-linux-gnu",
             zed::Os::Windows => {
-                return Err("zed-rsync-lsp does not currently support Windows; configure lsp.sync-rsync.binary.path manually if using a custom build".to_string());
+                return Err("auto-rsync-lsp does not currently support Windows; configure lsp.auto-rsync.binary.path manually if using a custom build".to_string());
             }
         };
         let asset_name = format!("{}-{}-{}.tar.gz", Self::BINARY_NAME, arch_str, os_str);
@@ -153,8 +153,8 @@ fn find_existing_cached_binary() -> Option<String> {
     for entry in entries.flatten() {
         let name = entry.file_name();
         let name_str = name.to_string_lossy();
-        if name_str.starts_with("zed-rsync-lsp-") {
-            let candidate = format!("{}/{}", name_str, SyncRsyncExtension::BINARY_NAME);
+        if name_str.starts_with("auto-rsync-lsp-") {
+            let candidate = format!("{}/{}", name_str, AutoRsyncExtension::BINARY_NAME);
             if fs::metadata(&candidate).map_or(false, |m| m.is_file()) {
                 return Some(candidate);
             }
@@ -168,14 +168,14 @@ fn cleanup_old_versions(keep_dir: &str) {
         for entry in entries.flatten() {
             let name = entry.file_name();
             let name_str = name.to_string_lossy();
-            if name_str.starts_with("zed-rsync-lsp-") && name_str != keep_dir {
+            if name_str.starts_with("auto-rsync-lsp-") && name_str != keep_dir {
                 let _ = fs::remove_dir_all(entry.path());
             }
         }
     }
 }
 
-impl zed::Extension for SyncRsyncExtension {
+impl zed::Extension for AutoRsyncExtension {
     fn new() -> Self {
         Self {
             cached_binary_path: None,
@@ -237,4 +237,4 @@ impl zed::Extension for SyncRsyncExtension {
     }
 }
 
-zed::register_extension!(SyncRsyncExtension);
+zed::register_extension!(AutoRsyncExtension);

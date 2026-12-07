@@ -1,5 +1,5 @@
 {
-  "$schema": "https://raw.githubusercontent.com/ay27/zed-rsync/main/schemas/rsync.schema.json",
+  "$schema": "https://raw.githubusercontent.com/ay27/auto-rsync/main/schemas/rsync.schema.json",
   "onSave": false,
   "onSaveIndividual": true,
   "watchExternal": false,

@@ -5,10 +5,10 @@ use std::path::Path;
 
 pub const RSYNC_SCHEMA_JSON: &str = include_str!("../../schemas/rsync.schema.json");
 pub const SCHEMA_URL: &str =
-    "https://raw.githubusercontent.com/ay27/zed-rsync/main/schemas/rsync.schema.json";
+    "https://raw.githubusercontent.com/ay27/auto-rsync/main/schemas/rsync.schema.json";
 
 const DEFAULT_RSYNC_JSON: &str = r#"{
-  "$schema": "https://raw.githubusercontent.com/ay27/zed-rsync/main/schemas/rsync.schema.json",
+  "$schema": "https://raw.githubusercontent.com/ay27/auto-rsync/main/schemas/rsync.schema.json",
   "onSave": false,
   "onSaveIndividual": true,
   "watchExternal": false,
@@ -39,7 +39,7 @@ pub fn default_tasks_json_array() -> Vec<Value> {
     vec![
         json!({
             "label": "Rsync: Configure",
-            "command": "zed-rsync-lsp",
+            "command": "auto-rsync-lsp",
             "args": ["config", "--workspace", "$ZED_WORKTREE_ROOT"],
             "use_new_terminal": false,
             "allow_concurrent_runs": false,
@@ -47,7 +47,7 @@ pub fn default_tasks_json_array() -> Vec<Value> {
         }),
         json!({
             "label": "Rsync: Up (All)",
-            "command": "zed-rsync-lsp",
+            "command": "auto-rsync-lsp",
             "args": ["up", "--workspace", "$ZED_WORKTREE_ROOT"],
             "use_new_terminal": false,
             "allow_concurrent_runs": false,
@@ -55,7 +55,7 @@ pub fn default_tasks_json_array() -> Vec<Value> {
         }),
         json!({
             "label": "Rsync: Up (Current File)",
-            "command": "zed-rsync-lsp",
+            "command": "auto-rsync-lsp",
             "args": ["up-file", "$ZED_FILE", "--workspace", "$ZED_WORKTREE_ROOT"],
             "use_new_terminal": false,
             "allow_concurrent_runs": false,
@@ -63,7 +63,7 @@ pub fn default_tasks_json_array() -> Vec<Value> {
         }),
         json!({
             "label": "Rsync: Down (All)",
-            "command": "zed-rsync-lsp",
+            "command": "auto-rsync-lsp",
             "args": ["down", "--workspace", "$ZED_WORKTREE_ROOT"],
             "use_new_terminal": false,
             "allow_concurrent_runs": false,
@@ -71,7 +71,7 @@ pub fn default_tasks_json_array() -> Vec<Value> {
         }),
         json!({
             "label": "Rsync: Down (Current File)",
-            "command": "zed-rsync-lsp",
+            "command": "auto-rsync-lsp",
             "args": ["down-file", "$ZED_FILE", "--workspace", "$ZED_WORKTREE_ROOT"],
             "use_new_terminal": false,
             "allow_concurrent_runs": false,
@@ -79,7 +79,7 @@ pub fn default_tasks_json_array() -> Vec<Value> {
         }),
         json!({
             "label": "Rsync: Diff Up (Dry Run)",
-            "command": "zed-rsync-lsp",
+            "command": "auto-rsync-lsp",
             "args": ["diff-up", "--workspace", "$ZED_WORKTREE_ROOT"],
             "use_new_terminal": false,
             "allow_concurrent_runs": false,
@@ -87,7 +87,7 @@ pub fn default_tasks_json_array() -> Vec<Value> {
         }),
         json!({
             "label": "Rsync: Diff Down (Dry Run)",
-            "command": "zed-rsync-lsp",
+            "command": "auto-rsync-lsp",
             "args": ["diff-down", "--workspace", "$ZED_WORKTREE_ROOT"],
             "use_new_terminal": false,
             "allow_concurrent_runs": false,
@@ -158,7 +158,7 @@ pub fn run_init(workspace: &Path, from_vscode: bool, force: bool) -> Result<Vec<
     fs::write(&tasks_path, format!("{}\n", formatted_tasks))
         .map_err(|e| format!("Failed to write {}: {}", tasks_path.display(), e))?;
     messages.push(format!(
-        "Updated {} ({} zed-rsync task(s) added/updated)",
+        "Updated {} ({} auto-rsync task(s) added/updated)",
         tasks_path.display(),
         added
     ));

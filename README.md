@@ -1,13 +1,13 @@
 English | [简体中文](README.zh-CN.md)
 
-# zed-rsync
+# auto-rsync
 
 Automatic `rsync` synchronization for the **Zed** editor, modeled after VSCode's popular `Sync-Rsync` (`thisboyiscrazy/vscode-rsync`) extension.
 
-Because Zed's extension API (`zed_extension_api 0.7.0`) does not yet expose generic `onSave` hooks, custom sidebar menus, or custom status-bar LEDs, `zed-rsync` uses the same architecture as `wakatime/zed-wakatime`:
+Because Zed's extension API (`zed_extension_api 0.7.0`) does not yet expose generic `onSave` hooks, custom sidebar menus, or custom status-bar LEDs, `auto-rsync` uses the same architecture as `wakatime/zed-wakatime`:
 
-- **Zed Wasm Extension (repo root, extension ID `sync-rsync`)**: registers a lightweight LSP (`sync-rsync`) and forwards workspace shell environment (`rsync`, `ssh`, `SSH_AUTH_SOCK`) and `lsp.sync-rsync.settings`. Automatically downloads prebuilt `zed-rsync-lsp` binaries from GitHub Releases when not found locally on `PATH`.
-- **Native Companion Binary `zed-rsync-lsp` (`server/`)**:
+- **Zed Wasm Extension (repo root, extension ID `auto-rsync`)**: registers a lightweight LSP (`auto-rsync`) and forwards workspace shell environment (`rsync`, `ssh`, `SSH_AUTH_SOCK`) and `lsp.auto-rsync.settings`. Automatically downloads prebuilt `auto-rsync-lsp` binaries from GitHub Releases when not found locally on `PATH`.
+- **Native Companion Binary `auto-rsync-lsp` (`server/`)**:
   - **LSP mode**: listens to `textDocument/didSave`, auto-reloads configuration on file changes (`mtime` detection), shows non-intrusive bottom status-bar progress (`$/progress`) during uploads, stays silent on success, and pops up notifications **only on error**.
   - **CLI & Interactive Wizard mode**: provides `init`, interactive terminal `config` wizard, `up` / `down` (full or single file), `diff-up` / `diff-down` dry-run previews, `pause` / `resume`, `watch`, `status`, and `schema` export.
 
@@ -17,35 +17,35 @@ Because Zed's extension API (`zed_extension_api 0.7.0`) does not yet expose gene
 
 - **Sync on Save**: sync only the saved file preserving directory structure (`onSaveIndividual: true`, default) or the entire site (`onSave: true`), with configurable per-site debouncing (`debounceMs: 300`).
 - **Quiet Status-Bar Feedback**: shows a loading indicator in Zed's status bar while syncing and finishes silently; popups appear only when an error occurs (opt-in success toast via `notifyOnSuccess: true`).
-- **Zero-Migration VSCode Compatibility**: directly reads existing `.vscode/settings.json` (`sync-rsync.*`, including JSONC comments, trailing commas, `sites`, `flags`, `args`, `deleteFiles`, `exclude`, `include`, `shell`, hooks) or converts it via `zed-rsync-lsp init --from-vscode`.
-- **Interactive Config Wizard + JSON Schema**: edit sites, toggle triggers, and test SSH/rsync connectivity inside Zed's terminal (`zed-rsync-lsp config` / task `Rsync: Configure`), with full JSON Schema autocomplete in `.zed/rsync.json`.
+- **Zero-Migration VSCode Compatibility**: directly reads existing `.vscode/settings.json` (`sync-rsync.*`, including JSONC comments, trailing commas, `sites`, `flags`, `args`, `deleteFiles`, `exclude`, `include`, `shell`, hooks) or converts it via `auto-rsync-lsp init --from-vscode`.
+- **Interactive Config Wizard + JSON Schema**: edit sites, toggle triggers, and test SSH/rsync connectivity inside Zed's terminal (`auto-rsync-lsp config` / task `Rsync: Configure`), with full JSON Schema autocomplete in `.zed/rsync.json`.
 - **Multi-Site & Safe Defaults**: supports multiple remote targets, `exclude` / `include` globs, `delete: false` by default, `watchExternal: false` by default, and completely silent idle behavior in unconfigured projects.
 
 ---
 
 ## Installation
 
-### Option A: Zed Extensions Registry (Recommended once published)
+### Option A: Zed Extensions Registry
 
-Search for **`Sync Rsync`** (`sync-rsync`) in Zed Extensions (`Cmd+Shift+P` → `zed: extensions`) and click **Install**. On first activation, the extension automatically downloads the matching `zed-rsync-lsp` binary for macOS/Linux from GitHub Releases.
+Search for **`Auto Rsync`** (`auto-rsync`) in Zed Extensions (`Cmd+Shift+P` → `zed: extensions`) and click **Install**. On first activation, the extension automatically downloads the matching `auto-rsync-lsp` binary for macOS/Linux from GitHub Releases.
 
-> If you also want to run `zed-rsync-lsp` directly from your terminal (`init`, `config`, `status`, Zed Tasks), download the archive from [Releases](https://github.com/ay27/zed-rsync/releases) into your `PATH` or install via `cargo install --git https://github.com/ay27/zed-rsync zed-rsync-lsp` (or `scripts/install-local.sh`).
+> If you also want to run `auto-rsync-lsp` directly from your terminal (`init`, `config`, `status`, Zed Tasks), download the archive from [Releases](https://github.com/ay27/auto-rsync/releases) into your `PATH` or install via `cargo install --git https://github.com/ay27/auto-rsync auto-rsync-lsp` (or `scripts/install-local.sh`).
 
 ### Option B: Local Dev Extension Build
 
 Make sure `rustup`, `cargo`, and `rsync` are installed on your machine, then run:
 
 ```bash
-git clone https://github.com/ay27/zed-rsync.git
-cd zed-rsync
+git clone https://github.com/ay27/auto-rsync.git
+cd auto-rsync
 bash scripts/install-local.sh
 ```
 
-This builds the `wasm32-wasip2` extension and installs `zed-rsync-lsp` into `~/.cargo/bin/zed-rsync-lsp`.
+This builds the `wasm32-wasip2` extension and installs `auto-rsync-lsp` into `~/.cargo/bin/auto-rsync-lsp`.
 
 Next, load the extension in Zed:
 1. Open the Command Palette (`Cmd+Shift+P` on macOS / `Ctrl+Shift+P` on Linux) and run **`zed: extensions`**.
-2. Click **Install Dev Extension** (top right) and select the cloned `zed-rsync` directory.
+2. Click **Install Dev Extension** (top right) and select the cloned `auto-rsync` directory.
 
 ---
 
@@ -53,15 +53,15 @@ Next, load the extension in Zed:
 
 ### 1. Configuration Priority & Hot-Reload
 
-`zed-rsync` resolves workspace configuration in the following order:
+`auto-rsync` resolves workspace configuration in the following order:
 
 1. **`.zed/rsync.json`** (primary Zed-native configuration)
 2. **`.vscode/settings.json`** (`sync-rsync.*` keys, parsed as JSONC—comments and trailing commas supported)
-3. **`.zed/settings.json`** (`lsp.sync-rsync.settings`, or legacy `lsp.zed-rsync.settings`, overlaid on top of #1/#2 or used standalone if `sites`/`remotePath` is provided there)
+3. **`.zed/settings.json`** (`lsp.auto-rsync.settings`, or legacy `lsp.sync-rsync.settings` / `lsp.zed-rsync.settings`, overlaid on top of #1/#2 or used standalone if `sites`/`remotePath` is provided there)
 
-If none of these define a remote target, `zed-rsync-lsp` stays **completely idle** with zero background work or popups.
+If none of these define a remote target, `auto-rsync-lsp` stays **completely idle** with zero background work or popups.
 
-**Automatic Hot-Reload**: Whenever `.zed/rsync.json`, `.vscode/settings.json`, or `.zed/settings.json` is modified—either in Zed or externally via the terminal wizard—`zed-rsync-lsp` checks file timestamps (`mtime` and size) and reloads the configuration automatically before your next save or command. No Zed restart required.
+**Automatic Hot-Reload**: Whenever `.zed/rsync.json`, `.vscode/settings.json`, or `.zed/settings.json` is modified—either in Zed or externally via the terminal wizard—`auto-rsync-lsp` checks file timestamps (`mtime` and size) and reloads the configuration automatically before your next save or command. No Zed restart required.
 
 ### 2. Initialize & Edit with the Interactive Wizard (Recommended)
 
@@ -69,13 +69,13 @@ In your project root:
 
 ```bash
 # Create .zed/rsync.json (with $schema) and .zed/tasks.json
-zed-rsync-lsp init
+auto-rsync-lsp init
 
 # Or migrate an existing .vscode/settings.json setup:
-zed-rsync-lsp init --from-vscode
+auto-rsync-lsp init --from-vscode
 
 # Launch the interactive terminal configuration wizard:
-zed-rsync-lsp config
+auto-rsync-lsp config
 ```
 
 Inside Zed, you can also press `Cmd+Shift+P` → `task: spawn` → **`Rsync: Configure`** to open the interactive wizard in the bottom terminal:
@@ -86,11 +86,11 @@ Inside Zed, you can also press `Cmd+Shift+P` → `task: spawn` → **`Rsync: Con
 
 ### 3. JSON Schema Autocomplete
 
-Configurations generated by `zed-rsync-lsp init` include `"$schema"` at the top for field autocomplete, hover descriptions, and validation in Zed:
+Configurations generated by `auto-rsync-lsp init` include `"$schema"` at the top for field autocomplete, hover descriptions, and validation in Zed:
 
 ```jsonc
 {
-  "$schema": "https://raw.githubusercontent.com/ay27/zed-rsync/main/schemas/rsync.schema.json",
+  "$schema": "https://raw.githubusercontent.com/ay27/auto-rsync/main/schemas/rsync.schema.json",
   "onSave": false,
   "onSaveIndividual": true,
   "watchExternal": false,
@@ -117,7 +117,7 @@ Configurations generated by `zed-rsync-lsp init` include `"$schema"` at the top 
 For offline or intranet environments, export the schema locally and point `"$schema"` to `./rsync.schema.json`:
 
 ```bash
-zed-rsync-lsp schema --output .zed/rsync.schema.json
+auto-rsync-lsp schema --output .zed/rsync.schema.json
 ```
 
 ### 4. Keep Existing `.vscode/settings.json` As-Is
@@ -155,7 +155,7 @@ Supported variables in `localPath`, `remotePath`, `shell`, `executable`, `logFil
 
 ## Zed Tasks & CLI Commands
 
-`zed-rsync-lsp init` adds the following tasks to `.zed/tasks.json` (`Cmd+Shift+P` → `task: spawn`):
+`auto-rsync-lsp init` adds the following tasks to `.zed/tasks.json` (`Cmd+Shift+P` → `task: spawn`):
 - `Rsync: Configure` — interactive configuration wizard
 - `Rsync: Up (All)` — full upload
 - `Rsync: Up (Current File)` — single-file upload
@@ -167,11 +167,11 @@ Supported variables in `localPath`, `remotePath`, `shell`, `executable`, `logFil
 Standalone CLI subcommands:
 
 ```bash
-zed-rsync-lsp status [--workspace DIR]   # Show active config source, sites, and pause state
-zed-rsync-lsp pause  [--workspace DIR]   # Pause auto-sync (writes .zed/.rsync-paused)
-zed-rsync-lsp resume [--workspace DIR]   # Resume auto-sync
-zed-rsync-lsp watch  [--workspace DIR]   # Run external file watcher in foreground terminal
-zed-rsync-lsp schema [--output PATH]     # Print or write JSON Schema
+auto-rsync-lsp status [--workspace DIR]   # Show active config source, sites, and pause state
+auto-rsync-lsp pause  [--workspace DIR]   # Pause auto-sync (writes .zed/.rsync-paused)
+auto-rsync-lsp resume [--workspace DIR]   # Resume auto-sync
+auto-rsync-lsp watch  [--workspace DIR]   # Run external file watcher in foreground terminal
+auto-rsync-lsp schema [--output PATH]     # Print or write JSON Schema
 ```
 
 ---
@@ -182,38 +182,38 @@ zed-rsync-lsp schema [--output PATH]     # Print or write JSON Schema
 
 ```bash
 # 1. Verify which config file and sites are active (and whether auto-sync is paused)
-zed-rsync-lsp status --workspace /path/to/your/project
+auto-rsync-lsp status --workspace /path/to/your/project
 
 # 2. Preview the exact rsync command and output without modifying remote files
-zed-rsync-lsp diff-up --workspace /path/to/your/project
+auto-rsync-lsp diff-up --workspace /path/to/your/project
 ```
 
 Inside Zed:
-- **LSP logs (exact `rsync` command, stdout, stderr)**: `Cmd+Shift+P` → **`dev: open language server logs`** → select **`zed-rsync`**.
+- **LSP logs (exact `rsync` command, stdout, stderr)**: `Cmd+Shift+P` → **`dev: open language server logs`** → select **`auto-rsync`**.
 - **Extension host / Wasm build logs**: `Cmd+Shift+P` → **`zed: open log`**.
 - **Persistent file log**: add `"logFile": ".zed/rsync.log"` to `.zed/rsync.json`.
 
 ### Step 2: Common Issues & Fixes
 
 1. **Nothing happens on `Cmd+S` (no bottom-bar progress, no sync)**
-   - **Check if `sync-rsync` LSP started for this file**: Open `dev: open language server logs` and verify `sync-rsync` appears. If you saved a file with an uncommon extension not listed in [extension.toml](extension.toml), either add its Zed language name to `extension.toml` or enable `"watchExternal": true`.
-   - **Check pause state**: Run `zed-rsync-lsp status`. If `paused: true`, run `zed-rsync-lsp resume` (or delete `.zed/.rsync-paused`).
+   - **Check if `auto-rsync` LSP started for this file**: Open `dev: open language server logs` and verify `auto-rsync` appears. If you saved a file with an uncommon extension not listed in [extension.toml](extension.toml), either add its Zed language name to `extension.toml` or enable `"watchExternal": true`.
+   - **Check pause state**: Run `auto-rsync-lsp status`. If `paused: true`, run `auto-rsync-lsp resume` (or delete `.zed/.rsync-paused`).
    - **Check exclude patterns**: Files matching `exclude` (such as `.git`, `node_modules`, `*.log`) are skipped silently before starting progress.
-   - **After updating `zed-rsync-lsp`**: Run `Cmd+Shift+P` → **`editor: restart language server`** (or restart Zed) so existing windows switch to the new binary.
+   - **After updating `auto-rsync-lsp`**: Run `Cmd+Shift+P` → **`editor: restart language server`** (or restart Zed) so existing windows switch to the new binary.
 
 2. **Only the first `Cmd+S` seemed to work, or subsequent identical-size saves didn't overwrite remote**
-   - Make sure you are running the latest `zed-rsync-lsp` (`scripts/install-local.sh`) and restarted the language server in Zed (earlier versions reused a single progress token).
+   - Make sure you are running the latest `auto-rsync-lsp` (`scripts/install-local.sh`) and restarted the language server in Zed (earlier versions reused a single progress token).
    - Note that standard `rsync -avz` skips files if both **file size** and **modification timestamp (1-second resolution)** match the remote copy. If you want checksum-based comparison, add `"--checksum"` (`-c`) to `flags` or `options`.
 
-3. **Zed cannot find `zed-rsync-lsp` (offline or custom binary path)**
-   - The extension resolves `lsp.sync-rsync.binary.path` → `zed-rsync-lsp` on `PATH` → cached/auto-downloaded GitHub Release binary.
-   - If you run offline or put the binary in a custom location (such as `~/.cargo/bin/zed-rsync-lsp`), set it explicitly in `.zed/settings.json` (or `~/.config/zed/settings.json`):
+3. **Zed cannot find `auto-rsync-lsp` (offline or custom binary path)**
+   - The extension resolves `lsp.auto-rsync.binary.path` → `auto-rsync-lsp` on `PATH` → cached/auto-downloaded GitHub Release binary.
+   - If you run offline or put the binary in a custom location (such as `~/.cargo/bin/auto-rsync-lsp`), set it explicitly in `.zed/settings.json` (or `~/.config/zed/settings.json`):
      ```json
      {
        "lsp": {
-         "sync-rsync": {
+         "auto-rsync": {
            "binary": {
-             "path": "/absolute/path/to/zed-rsync-lsp",
+             "path": "/absolute/path/to/auto-rsync-lsp",
              "arguments": ["lsp"]
            }
          }
@@ -225,7 +225,7 @@ Inside Zed:
    - Ensure the remote parent directory exists, or add `"args": ["--mkpath"]` (requires rsync ≥ 3.2.3 on client/server, or pre-create the remote base path via SSH).
 
 5. **SSH hangs, prompts for password, or is slow on every save**
-   - `zed-rsync` runs `rsync` non-interactively and does **not** store passwords or answer interactive prompts. Configure SSH key auth (`ssh-add`) and test non-interactive login with `ssh -o BatchMode=yes user@host true`.
+   - `auto-rsync` runs `rsync` non-interactively and does **not** store passwords or answer interactive prompts. Configure SSH key auth (`ssh-add`) and test non-interactive login with `ssh -o BatchMode=yes user@host true`.
    - To eliminate SSH handshake latency on frequent saves, enable SSH connection multiplexing in `~/.ssh/config`:
      ```sshconfig
      Host *

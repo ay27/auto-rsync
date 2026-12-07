@@ -268,7 +268,11 @@ fn read_zed_settings_lsp_overlay(workspace_root: &Path) -> Result<Option<Value>,
     let val = parse_jsonc_value(&settings_path)?;
     let lsp = val.get("lsp");
     let overlay = lsp
-        .and_then(|v| v.get("sync-rsync").or_else(|| v.get("zed-rsync")))
+        .and_then(|v| {
+            v.get("auto-rsync")
+                .or_else(|| v.get("sync-rsync"))
+                .or_else(|| v.get("zed-rsync"))
+        })
         .and_then(|v| v.get("settings"))
         .cloned();
     Ok(overlay)
@@ -813,12 +817,12 @@ mod tests {
         assert!(cfg2.on_save);
         assert!(!cfg2.on_save_individual);
 
-        // .zed/settings.json overlay applies on top (supports both lsp.sync-rsync and legacy lsp.zed-rsync)
+        // .zed/settings.json overlay applies on top (supports lsp.auto-rsync plus legacy sync-rsync / zed-rsync)
         fs::write(
             dir.path().join(".zed/settings.json"),
             r#"{
                 "lsp": {
-                    "sync-rsync": {
+                    "auto-rsync": {
                         "settings": {
                             "watchExternal": true,
                             "debounceMs": 500

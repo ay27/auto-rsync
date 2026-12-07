@@ -279,7 +279,7 @@ pub fn run_config_wizard(workspace_root: &Path) -> Result<(), String> {
         println!();
         println!(
             "{}  {}",
-            style("zed-rsync Config Wizard").bold().cyan(),
+            style("auto-rsync Config Wizard").bold().cyan(),
             if dirty {
                 style("[unsaved changes]").yellow().to_string()
             } else {

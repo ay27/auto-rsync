@@ -11,10 +11,10 @@ fi
 echo "==> Building Zed Wasm extension..."
 (cd "$ROOT_DIR" && cargo build --release --target wasm32-wasip2)
 
-echo "==> Installing zed-rsync-lsp into ~/.cargo/bin..."
+echo "==> Installing auto-rsync-lsp into ~/.cargo/bin..."
 (cd "$ROOT_DIR/server" && cargo install --path . --force)
 
-BIN_PATH="$HOME/.cargo/bin/zed-rsync-lsp"
+BIN_PATH="$HOME/.cargo/bin/auto-rsync-lsp"
 if [[ -x "$BIN_PATH" ]]; then
   echo "==> Installed: $("$BIN_PATH" --version)"
 else
@@ -30,7 +30,7 @@ Done! Next step in Zed:
    $ROOT_DIR
 
 Then in any project you want to sync:
-  zed-rsync-lsp init --workspace /path/to/your/project
+  auto-rsync-lsp init --workspace /path/to/your/project
   # or migrate from existing VSCode config:
-  zed-rsync-lsp init --from-vscode --workspace /path/to/your/project
+  auto-rsync-lsp init --from-vscode --workspace /path/to/your/project
 EOF

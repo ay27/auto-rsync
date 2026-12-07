@@ -1,7 +1,7 @@
 [
   {
     "label": "Rsync: Configure",
-    "command": "zed-rsync-lsp",
+    "command": "auto-rsync-lsp",
     "args": ["config", "--workspace", "$ZED_WORKTREE_ROOT"],
     "use_new_terminal": false,
     "allow_concurrent_runs": false,
@@ -9,7 +9,7 @@
   },
   {
     "label": "Rsync: Up (All)",
-    "command": "zed-rsync-lsp",
+    "command": "auto-rsync-lsp",
     "args": ["up", "--workspace", "$ZED_WORKTREE_ROOT"],
     "use_new_terminal": false,
     "allow_concurrent_runs": false,
@@ -17,7 +17,7 @@
   },
   {
     "label": "Rsync: Up (Current File)",
-    "command": "zed-rsync-lsp",
+    "command": "auto-rsync-lsp",
     "args": ["up-file", "$ZED_FILE", "--workspace", "$ZED_WORKTREE_ROOT"],
     "use_new_terminal": false,
     "allow_concurrent_runs": false,
@@ -25,7 +25,7 @@
   },
   {
     "label": "Rsync: Down (All)",
-    "command": "zed-rsync-lsp",
+    "command": "auto-rsync-lsp",
     "args": ["down", "--workspace", "$ZED_WORKTREE_ROOT"],
     "use_new_terminal": false,
     "allow_concurrent_runs": false,
@@ -33,7 +33,7 @@
   },
   {
     "label": "Rsync: Down (Current File)",
-    "command": "zed-rsync-lsp",
+    "command": "auto-rsync-lsp",
     "args": ["down-file", "$ZED_FILE", "--workspace", "$ZED_WORKTREE_ROOT"],
     "use_new_terminal": false,
     "allow_concurrent_runs": false,
@@ -41,7 +41,7 @@
   },
   {
     "label": "Rsync: Diff Up (Dry Run)",
-    "command": "zed-rsync-lsp",
+    "command": "auto-rsync-lsp",
     "args": ["diff-up", "--workspace", "$ZED_WORKTREE_ROOT"],
     "use_new_terminal": false,
     "allow_concurrent_runs": false,
@@ -49,7 +49,7 @@
   },
   {
     "label": "Rsync: Diff Down (Dry Run)",
-    "command": "zed-rsync-lsp",
+    "command": "auto-rsync-lsp",
     "args": ["diff-down", "--workspace", "$ZED_WORKTREE_ROOT"],
     "use_new_terminal": false,
     "allow_concurrent_runs": false,
