@@ -1,4 +1,4 @@
-use crate::config::load_config;
+use crate::config::{config_fingerprint, load_config, ConfigFingerprint};
 use crate::rsync::{Direction, SyncScope};
 use crate::sync_engine::{EventSink, SyncEngine, SyncEvent};
 use crate::watcher::ExternalWatcher;
@@ -142,6 +142,7 @@ pub fn run_lsp() -> Result<(), String> {
     ));
 
     let mut overlay = initial_overlay;
+    let mut last_fingerprint = config_fingerprint(&workspace_root);
     let mut watcher: Option<ExternalWatcher> = start_watcher_if_enabled(
         initial_cfg.as_ref(),
         Arc::clone(&engine),
@@ -166,12 +167,23 @@ pub fn run_lsp() -> Result<(), String> {
                 {
                     break;
                 }
+                if req.method == "workspace/executeCommand" {
+                    maybe_hot_reload_config(
+                        &workspace_root,
+                        overlay.as_ref(),
+                        &engine,
+                        &mut watcher,
+                        &connection,
+                        &mut last_fingerprint,
+                    );
+                }
                 handle_request(&connection, &req, &engine);
             }
             Message::Notification(notif) => match notif.method.as_str() {
                 "textDocument/didSave" => {
                     if let Some(path) = extract_text_doc_path(&notif.params) {
                         if is_config_file(&path, &workspace_root) {
+                            last_fingerprint = config_fingerprint(&workspace_root);
                             reload_config_and_watcher(
                                 &workspace_root,
                                 overlay.as_ref(),
@@ -180,6 +192,14 @@ pub fn run_lsp() -> Result<(), String> {
                                 &connection,
                             );
                         } else {
+                            maybe_hot_reload_config(
+                                &workspace_root,
+                                overlay.as_ref(),
+                                &engine,
+                                &mut watcher,
+                                &connection,
+                                &mut last_fingerprint,
+                            );
                             engine.enqueue_save(&path);
                         }
                     }
@@ -187,6 +207,7 @@ pub fn run_lsp() -> Result<(), String> {
                 "workspace/didChangeConfiguration" => {
                     if let Some(settings) = notif.params.get("settings") {
                         overlay = Some(settings.clone());
+                        last_fingerprint = config_fingerprint(&workspace_root);
                         reload_config_and_watcher(
                             &workspace_root,
                             overlay.as_ref(),
@@ -361,22 +382,23 @@ fn run_and_report(
     direction: Direction,
     dry_run: bool,
 ) {
-    match engine.run_manual_all(scope, direction, dry_run, None) {
-        Ok(results) => {
-            let ok_count = results.iter().filter(|r| r.success() && !r.skipped).count();
-            let err_count = results.iter().filter(|r| !r.success()).count();
-            if err_count == 0 {
-                let verb = if dry_run { "Dry-run" } else { "Sync" };
-                send_show_message_via_sender(
-                    sender,
-                    false,
-                    &format!("zed-rsync: {} {} completed ({} site(s))", verb, direction.label(), ok_count),
-                );
-            }
-        }
-        Err(err) => {
-            send_show_message_via_sender(sender, true, &err);
-        }
+    if let Err(err) = engine.run_manual_all(scope, direction, dry_run, None) {
+        send_show_message_via_sender(sender, true, &err);
+    }
+}
+
+fn maybe_hot_reload_config(
+    workspace_root: &Path,
+    overlay: Option<&Value>,
+    engine: &Arc<SyncEngine>,
+    watcher: &mut Option<ExternalWatcher>,
+    connection: &Connection,
+    last_fingerprint: &mut ConfigFingerprint,
+) {
+    let cur = config_fingerprint(workspace_root);
+    if cur != *last_fingerprint {
+        *last_fingerprint = cur;
+        reload_config_and_watcher(workspace_root, overlay, engine, watcher, connection);
     }
 }
 

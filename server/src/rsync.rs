@@ -291,8 +291,6 @@ pub fn execute_sync(
     workspace_root: &Path,
     registry: Option<&ProcessRegistry>,
 ) -> Result<SyncResult, String> {
-    let start = Instant::now();
-
     let plan = build_rsync_command(site, scope, direction, dry_run)?;
     let cmd = match plan {
         CommandPlan::Skip(reason) => {
@@ -304,13 +302,26 @@ pub fn execute_sync(
                 exit_code: Some(0),
                 stdout: String::new(),
                 stderr: String::new(),
-                duration_ms: start.elapsed().as_millis(),
+                duration_ms: 0,
                 skipped: true,
                 skip_reason: Some(reason),
             });
         }
         CommandPlan::Run(c) => c,
     };
+
+    execute_planned_command(site, cmd, direction, dry_run, workspace_root, registry)
+}
+
+pub fn execute_planned_command(
+    site: &SiteConfig,
+    cmd: BuiltRsyncCommand,
+    direction: Direction,
+    dry_run: bool,
+    workspace_root: &Path,
+    registry: Option<&ProcessRegistry>,
+) -> Result<SyncResult, String> {
+    let start = Instant::now();
 
     if !dry_run {
         match direction {

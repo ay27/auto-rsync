@@ -6,7 +6,9 @@ description = "LSP server and CLI runner for the zed-rsync Zed extension"
 
 [dependencies]
 clap = { version = "4", features = ["derive"] }
+console = "0.15"
 crossbeam-channel = "0.5"
+dialoguer = "0.11"
 globset = "0.4"
 lsp-server = "0.7"
 notify = "6"

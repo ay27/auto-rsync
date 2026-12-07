@@ -1,5 +1,13 @@
 [
   {
+    "label": "Rsync: Configure",
+    "command": "zed-rsync-lsp",
+    "args": ["config", "--workspace", "$ZED_WORKTREE_ROOT"],
+    "use_new_terminal": false,
+    "allow_concurrent_runs": false,
+    "reveal": "always"
+  },
+  {
     "label": "Rsync: Up (All)",
     "command": "zed-rsync-lsp",
     "args": ["up", "--workspace", "$ZED_WORKTREE_ROOT"],

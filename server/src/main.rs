@@ -4,6 +4,7 @@ mod lsp;
 mod rsync;
 mod sync_engine;
 mod watcher;
+mod wizard;
 
 use clap::{Parser, Subcommand};
 use config::load_config;
@@ -101,6 +102,16 @@ enum Commands {
         #[arg(long)]
         force: bool,
     },
+    /// Interactive terminal wizard to edit .zed/rsync.json and test connections
+    Config {
+        #[arg(long, default_value = ".")]
+        workspace: PathBuf,
+    },
+    /// Print or write the JSON Schema for .zed/rsync.json
+    Schema {
+        #[arg(long)]
+        output: Option<PathBuf>,
+    },
 }
 
 fn main() {
@@ -195,6 +206,27 @@ fn run(cli: Cli) -> Result<i32, String> {
             let msgs = init::run_init(&root, from_vscode, force)?;
             for m in msgs {
                 println!("{}", m);
+            }
+            Ok(0)
+        }
+        Commands::Config { workspace } => {
+            let root = canonical_workspace(&workspace)?;
+            wizard::run_config_wizard(&root)?;
+            Ok(0)
+        }
+        Commands::Schema { output } => {
+            if let Some(out_path) = output {
+                if let Some(parent) = out_path.parent() {
+                    if !parent.as_os_str().is_empty() {
+                        std::fs::create_dir_all(parent)
+                            .map_err(|e| format!("Failed to create parent dir: {}", e))?;
+                    }
+                }
+                std::fs::write(&out_path, init::RSYNC_SCHEMA_JSON)
+                    .map_err(|e| format!("Failed to write {}: {}", out_path.display(), e))?;
+                println!("Wrote schema to {}", out_path.display());
+            } else {
+                print!("{}", init::RSYNC_SCHEMA_JSON);
             }
             Ok(0)
         }

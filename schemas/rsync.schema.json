@@ -1,0 +1,201 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://raw.githubusercontent.com/ay27/zed-rsync/main/schemas/rsync.schema.json",
+  "title": "zed-rsync Configuration",
+  "description": "Configuration schema for .zed/rsync.json (Sync-Rsync compatible)",
+  "type": "object",
+  "definitions": {
+    "hookCommand": {
+      "description": "Shell command string or argv array executed before/after sync.",
+      "oneOf": [
+        { "type": "string" },
+        {
+          "type": "array",
+          "items": { "type": "string" },
+          "minItems": 1
+        }
+      ]
+    },
+    "flagsValue": {
+      "description": "Rsync CLI flags as an array (e.g. [\"-avz\"]) or whitespace-separated string.",
+      "oneOf": [
+        { "type": "string" },
+        {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      ]
+    },
+    "site": {
+      "type": "object",
+      "required": ["remotePath"],
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Display name of this remote target."
+        },
+        "localPath": {
+          "type": "string",
+          "default": "${workspaceRoot}/",
+          "description": "Local root directory to sync. Supports ${workspaceRoot}, ${env:VAR}, and ~."
+        },
+        "local": {
+          "type": "string",
+          "description": "Alias for localPath (VSCode sync-rsync compatibility)."
+        },
+        "remotePath": {
+          "type": "string",
+          "description": "Remote destination, e.g. user@host:/path/to/remote/."
+        },
+        "remote": {
+          "type": "string",
+          "description": "Alias for remotePath (VSCode sync-rsync compatibility)."
+        },
+        "flags": {
+          "$ref": "#/definitions/flagsValue",
+          "default": ["-avz"]
+        },
+        "delete": {
+          "type": "boolean",
+          "default": false,
+          "description": "Delete extraneous files from remote during full sync. Disabled by default for safety."
+        },
+        "deleteFiles": {
+          "type": "boolean",
+          "description": "Alias for delete (VSCode sync-rsync compatibility)."
+        },
+        "exclude": {
+          "type": "array",
+          "items": { "type": "string" },
+          "default": [".git", ".zed", ".vscode", "node_modules", "target", "*.log"],
+          "description": "Glob or directory patterns excluded from sync."
+        },
+        "include": {
+          "type": "array",
+          "items": { "type": "string" },
+          "default": [],
+          "description": "Glob patterns evaluated before exclude."
+        },
+        "shell": {
+          "type": "string",
+          "description": "Custom remote shell command passed via rsync -e (e.g. \"ssh -p 2222\")."
+        },
+        "executable": {
+          "type": "string",
+          "default": "rsync",
+          "description": "Path or name of the rsync binary."
+        },
+        "options": {
+          "description": "Extra raw arguments passed to rsync.",
+          "oneOf": [
+            { "type": "string" },
+            { "type": "array", "items": { "type": "string" } }
+          ]
+        },
+        "chmod": {
+          "type": "string",
+          "description": "Value passed to --chmod=..."
+        },
+        "chown": {
+          "type": "string",
+          "description": "Value passed to --chown=..."
+        },
+        "preSyncUp": { "$ref": "#/definitions/hookCommand" },
+        "postSyncUp": { "$ref": "#/definitions/hookCommand" },
+        "preSyncDown": { "$ref": "#/definitions/hookCommand" },
+        "postSyncDown": { "$ref": "#/definitions/hookCommand" },
+        "enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Enable or disable syncing for this site."
+        }
+      }
+    }
+  },
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "JSON Schema URI for editor autocomplete and validation."
+    },
+    "onSave": {
+      "type": "boolean",
+      "default": false,
+      "description": "Sync the entire site whenever a file is saved in Zed."
+    },
+    "onSaveIndividual": {
+      "type": "boolean",
+      "default": true,
+      "description": "Sync only the currently saved file (preserving relative directory structure)."
+    },
+    "watchExternal": {
+      "type": "boolean",
+      "default": false,
+      "description": "Watch the filesystem for external changes outside Zed (e.g. git checkout or CLI tools)."
+    },
+    "debounceMs": {
+      "type": "integer",
+      "minimum": 0,
+      "default": 300,
+      "description": "Debounce window in milliseconds to coalesce rapid consecutive saves."
+    },
+    "notifyOnSuccess": {
+      "type": "boolean",
+      "default": false,
+      "description": "Show a popup notification on successful syncs. Errors always notify; status bar progress always runs."
+    },
+    "codeActions": {
+      "type": "boolean",
+      "default": true,
+      "description": "Expose manual Rsync actions in Zed's Code Actions menu."
+    },
+    "logFile": {
+      "type": "string",
+      "description": "Optional path (e.g. \".zed/rsync.log\") to append rsync commands and output."
+    },
+    "localPath": {
+      "type": "string",
+      "description": "Default localPath when sites[] is omitted or a site omits localPath."
+    },
+    "local": {
+      "type": "string",
+      "description": "Alias for localPath."
+    },
+    "remotePath": {
+      "type": "string",
+      "description": "Default remotePath when configuring a single target without sites[]."
+    },
+    "remote": {
+      "type": "string",
+      "description": "Alias for remotePath."
+    },
+    "flags": { "$ref": "#/definitions/flagsValue" },
+    "delete": { "type": "boolean", "default": false },
+    "exclude": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "include": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "shell": { "type": "string" },
+    "executable": { "type": "string", "default": "rsync" },
+    "options": {
+      "oneOf": [
+        { "type": "string" },
+        { "type": "array", "items": { "type": "string" } }
+      ]
+    },
+    "chmod": { "type": "string" },
+    "chown": { "type": "string" },
+    "preSyncUp": { "$ref": "#/definitions/hookCommand" },
+    "postSyncUp": { "$ref": "#/definitions/hookCommand" },
+    "preSyncDown": { "$ref": "#/definitions/hookCommand" },
+    "postSyncDown": { "$ref": "#/definitions/hookCommand" },
+    "sites": {
+      "type": "array",
+      "description": "List of remote sync targets.",
+      "items": { "$ref": "#/definitions/site" }
+    }
+  }
+}

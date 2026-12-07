@@ -1,9 +1,10 @@
 {
+  "$schema": "https://raw.githubusercontent.com/ay27/zed-rsync/main/schemas/rsync.schema.json",
   "onSave": false,
   "onSaveIndividual": true,
   "watchExternal": false,
   "debounceMs": 300,
-  "notification": false,
+  "notifyOnSuccess": false,
   "sites": [
     {
       "name": "default",

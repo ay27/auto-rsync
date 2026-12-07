@@ -1,5 +1,8 @@
 use crate::config::{ConfigSource, RsyncConfig, SiteConfig};
-use crate::rsync::{execute_sync, Direction, ProcessRegistry, SyncResult, SyncScope};
+use crate::rsync::{
+    build_rsync_command, execute_planned_command, CommandPlan, Direction, ProcessRegistry,
+    SyncResult, SyncScope,
+};
 use std::collections::{HashMap, HashSet};
 use std::fs::{self, OpenOptions};
 use std::io::Write;
@@ -169,7 +172,7 @@ impl SyncEngine {
             let _ = self.tx.send(WorkerMsg::Enqueue {
                 site_index: idx,
                 work: work.clone(),
-                notify_on_success: cfg.notification,
+                notify_on_success: cfg.notify_on_success,
             });
         }
     }
@@ -312,24 +315,58 @@ fn run_single_site(
     sink: Option<&EventSink>,
     notify_on_success: bool,
 ) -> Result<SyncResult, String> {
-    let token = format!("zed-rsync:{}", site.name);
-    let action = if dry_run {
-        format!("Dry-run {} ({})", direction.label(), site.name)
-    } else {
-        format!("Syncing {} ({})", direction.label(), site.name)
+    let plan = build_rsync_command(site, scope, direction, dry_run)?;
+    let cmd = match plan {
+        CommandPlan::Skip(reason) => {
+            if let Some(s) = sink {
+                s(SyncEvent::Log {
+                    is_error: false,
+                    message: format!("[{}] skipped: {}", site.name, reason),
+                });
+            }
+            return Ok(SyncResult {
+                site_name: site.name.clone(),
+                direction,
+                dry_run,
+                command_display: String::new(),
+                exit_code: Some(0),
+                stdout: String::new(),
+                stderr: String::new(),
+                duration_ms: 0,
+                skipped: true,
+                skip_reason: Some(reason),
+            });
+        }
+        CommandPlan::Run(c) => c,
     };
+
+    let token = format!("zed-rsync:{}", site.name);
+    let arrow = match (dry_run, direction) {
+        (true, Direction::Up) => "diff ↑",
+        (true, Direction::Down) => "diff ↓",
+        (false, Direction::Up) => "↑",
+        (false, Direction::Down) => "↓",
+    };
+    let target = match scope {
+        SyncScope::Full => "all".to_string(),
+        SyncScope::SingleFile(p) => p
+            .file_name()
+            .map(|n| n.to_string_lossy().to_string())
+            .unwrap_or_else(|| "file".to_string()),
+    };
+    let action = format!("{} {} → {}", arrow, target, site.name);
 
     if let Some(s) = sink {
         s(SyncEvent::ProgressBegin {
             token: token.clone(),
             title: "zed-rsync".to_string(),
-            message: action.clone(),
+            message: action,
         });
     }
 
-    let exec_res = execute_sync(
+    let exec_res = execute_planned_command(
         site,
-        scope,
+        cmd,
         direction,
         dry_run,
         &cfg.workspace_root,
@@ -338,72 +375,59 @@ fn run_single_site(
 
     match exec_res {
         Ok(res) => {
-            if !res.skipped {
-                let log_line = format!(
-                    "[{}] {} ({}ms, exit={:?})\n$ {}\n{}{}",
-                    site.name,
-                    if res.success() { "OK" } else { "ERR" },
-                    res.duration_ms,
-                    res.exit_code,
-                    res.command_display,
-                    if res.stdout.trim().is_empty() {
-                        String::new()
-                    } else {
-                        format!("{}\n", res.stdout.trim_end())
-                    },
-                    if res.stderr.trim().is_empty() {
-                        String::new()
-                    } else {
-                        format!("stderr: {}\n", res.stderr.trim_end())
-                    }
-                );
-                append_log_file(cfg.log_file.as_deref(), &log_line);
-
-                if let Some(s) = sink {
-                    s(SyncEvent::Log {
-                        is_error: !res.success(),
-                        message: log_line.clone(),
-                    });
-                    if !res.success() {
-                        let summary = if res.stderr.trim().is_empty() {
-                            format!("zed-rsync [{}] failed (exit {:?})", site.name, res.exit_code)
-                        } else {
-                            format!(
-                                "zed-rsync [{}] failed: {}",
-                                site.name,
-                                res.stderr.lines().next().unwrap_or("unknown error")
-                            )
-                        };
-                        s(SyncEvent::Notify {
-                            is_error: true,
-                            message: summary,
-                        });
-                    } else if notify_on_success {
-                        s(SyncEvent::Notify {
-                            is_error: false,
-                            message: format!(
-                                "zed-rsync [{}] synced in {}ms",
-                                site.name, res.duration_ms
-                            ),
-                        });
-                    }
+            let log_line = format!(
+                "[{}] {} ({}ms, exit={:?})\n$ {}\n{}{}",
+                site.name,
+                if res.success() { "OK" } else { "ERR" },
+                res.duration_ms,
+                res.exit_code,
+                res.command_display,
+                if res.stdout.trim().is_empty() {
+                    String::new()
+                } else {
+                    format!("{}\n", res.stdout.trim_end())
+                },
+                if res.stderr.trim().is_empty() {
+                    String::new()
+                } else {
+                    format!("stderr: {}\n", res.stderr.trim_end())
                 }
-            } else if let Some(s) = sink {
-                if let Some(reason) = &res.skip_reason {
-                    s(SyncEvent::Log {
-                        is_error: false,
-                        message: format!("[{}] skipped: {}", site.name, reason),
-                    });
-                }
-            }
+            );
+            append_log_file(cfg.log_file.as_deref(), &log_line);
 
             if let Some(s) = sink {
-                let end_msg = if res.skipped {
-                    "Skipped".to_string()
-                } else if res.success() {
-                    format!("Done ({}ms)", res.duration_ms)
+                s(SyncEvent::Log {
+                    is_error: !res.success(),
+                    message: log_line,
+                });
+                if !res.success() {
+                    let summary = if res.stderr.trim().is_empty() {
+                        format!("zed-rsync [{}] failed (exit {:?})", site.name, res.exit_code)
+                    } else {
+                        format!(
+                            "zed-rsync [{}] failed: {}",
+                            site.name,
+                            res.stderr.lines().next().unwrap_or("unknown error")
+                        )
+                    };
+                    s(SyncEvent::Notify {
+                        is_error: true,
+                        message: summary,
+                    });
+                } else if notify_on_success {
+                    s(SyncEvent::Notify {
+                        is_error: false,
+                        message: format!(
+                            "zed-rsync [{}] synced in {}ms",
+                            site.name, res.duration_ms
+                        ),
+                    });
+                }
+
+                let end_msg = if res.success() {
+                    format!("✓ {} ({}ms)", site.name, res.duration_ms)
                 } else {
-                    "Failed".to_string()
+                    format!("✗ {} failed", site.name)
                 };
                 s(SyncEvent::ProgressEnd {
                     token,
@@ -428,7 +452,7 @@ fn run_single_site(
                 });
                 s(SyncEvent::ProgressEnd {
                     token,
-                    message: "Error".to_string(),
+                    message: format!("✗ {} error", site.name),
                 });
             }
             Err(err)

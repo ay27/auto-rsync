@@ -3,12 +3,17 @@ use serde_json::{json, Map, Value};
 use std::fs;
 use std::path::Path;
 
+pub const RSYNC_SCHEMA_JSON: &str = include_str!("../../schemas/rsync.schema.json");
+pub const SCHEMA_URL: &str =
+    "https://raw.githubusercontent.com/ay27/zed-rsync/main/schemas/rsync.schema.json";
+
 const DEFAULT_RSYNC_JSON: &str = r#"{
+  "$schema": "https://raw.githubusercontent.com/ay27/zed-rsync/main/schemas/rsync.schema.json",
   "onSave": false,
   "onSaveIndividual": true,
   "watchExternal": false,
   "debounceMs": 300,
-  "notification": false,
+  "notifyOnSuccess": false,
   "sites": [
     {
       "name": "default",
@@ -32,6 +37,14 @@ const DEFAULT_RSYNC_JSON: &str = r#"{
 
 pub fn default_tasks_json_array() -> Vec<Value> {
     vec![
+        json!({
+            "label": "Rsync: Configure",
+            "command": "zed-rsync-lsp",
+            "args": ["config", "--workspace", "$ZED_WORKTREE_ROOT"],
+            "use_new_terminal": false,
+            "allow_concurrent_runs": false,
+            "reveal": "always"
+        }),
         json!({
             "label": "Rsync: Up (All)",
             "command": "zed-rsync-lsp",
@@ -164,12 +177,33 @@ fn convert_vscode_settings(workspace: &Path) -> Result<Option<String>, String> {
         return Ok(None);
     }
     let mut out = Map::new();
+    out.insert("$schema".to_string(), Value::String(SCHEMA_URL.to_string()));
     for (k, v) in extracted {
+        if k == "notification" {
+            continue;
+        }
         out.insert(k, v);
     }
     out.entry("watchExternal".to_string())
         .or_insert_with(|| Value::Bool(false));
+    out.entry("notifyOnSuccess".to_string())
+        .or_insert_with(|| Value::Bool(false));
     let pretty = serde_json::to_string_pretty(&Value::Object(out))
         .map_err(|e| format!("Failed to serialize converted config: {}", e))?;
     Ok(Some(format!("{}\n", pretty)))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn embedded_schema_is_valid_json() {
+        let val: Value = serde_json::from_str(RSYNC_SCHEMA_JSON).expect("valid schema json");
+        assert!(val.get("properties").and_then(|p| p.get("sites")).is_some());
+        assert!(val
+            .get("properties")
+            .and_then(|p| p.get("notifyOnSuccess"))
+            .is_some());
+    }
 }

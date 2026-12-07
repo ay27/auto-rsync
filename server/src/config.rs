@@ -49,9 +49,46 @@ pub struct RsyncConfig {
     pub on_save_individual: bool,
     pub watch_external: bool,
     pub debounce_ms: u64,
-    pub notification: bool,
+    pub notify_on_success: bool,
     pub code_actions: bool,
     pub log_file: Option<PathBuf>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FileStamp {
+    pub exists: bool,
+    pub modified: Option<std::time::SystemTime>,
+    pub len: u64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ConfigFingerprint {
+    pub zed_rsync: FileStamp,
+    pub vscode_settings: FileStamp,
+    pub zed_settings: FileStamp,
+}
+
+fn file_stamp(path: &Path) -> FileStamp {
+    match fs::metadata(path) {
+        Ok(meta) => FileStamp {
+            exists: true,
+            modified: meta.modified().ok(),
+            len: meta.len(),
+        },
+        Err(_) => FileStamp {
+            exists: false,
+            modified: None,
+            len: 0,
+        },
+    }
+}
+
+pub fn config_fingerprint(workspace_root: &Path) -> ConfigFingerprint {
+    ConfigFingerprint {
+        zed_rsync: file_stamp(&workspace_root.join(".zed").join("rsync.json")),
+        vscode_settings: file_stamp(&workspace_root.join(".vscode").join("settings.json")),
+        zed_settings: file_stamp(&workspace_root.join(".zed").join("settings.json")),
+    }
 }
 
 /// Strip `//` line comments, `/* ... */` block comments, and trailing commas outside string literals.
@@ -442,7 +479,7 @@ fn build_config_from_object(
         .get("debounceMs")
         .and_then(|v| v.as_u64())
         .unwrap_or(300);
-    let notification = get_bool(obj, &["notification"]).unwrap_or(false);
+    let notify_on_success = get_bool(obj, &["notifyOnSuccess"]).unwrap_or(false);
     let code_actions = get_bool(obj, &["codeActions"]).unwrap_or(true);
     let log_file = get_str(obj, &["logFile"]).map(|s| expand_local_path(&s, workspace_root));
 
@@ -454,7 +491,7 @@ fn build_config_from_object(
         on_save_individual,
         watch_external,
         debounce_ms,
-        notification,
+        notify_on_success,
         code_actions,
         log_file,
     }))

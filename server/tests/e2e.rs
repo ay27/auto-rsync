@@ -210,20 +210,29 @@ fn e2e_lsp_did_save_and_clean_shutdown() {
 
     // Wait for $/progress end and synced file
     let deadline = Instant::now() + Duration::from_secs(5);
-    let mut saw_progress = false;
+    let mut saw_begin = false;
+    let mut saw_end = false;
+    let mut show_message_count = 0usize;
     while Instant::now() < deadline {
         if let Some(msg) = read_lsp_msg(&mut reader) {
-            if msg.get("method").and_then(|m| m.as_str()) == Some("window/workDoneProgress/create") {
+            let method = msg.get("method").and_then(|m| m.as_str()).unwrap_or("");
+            if method == "window/workDoneProgress/create" {
                 if let Some(id) = msg.get("id").cloned() {
                     send_lsp_msg(
                         &mut stdin,
                         &json!({ "jsonrpc": "2.0", "id": id, "result": null }),
                     );
                 }
-            } else if msg.get("method").and_then(|m| m.as_str()) == Some("$/progress") {
-                saw_progress = true;
-                if msg["params"]["value"]["kind"] == "end" {
-                    break;
+            } else if method == "window/showMessage" {
+                show_message_count += 1;
+            } else if method == "$/progress" {
+                match msg["params"]["value"]["kind"].as_str() {
+                    Some("begin") => saw_begin = true,
+                    Some("end") => {
+                        saw_end = true;
+                        break;
+                    }
+                    _ => {}
                 }
             }
         } else {
@@ -231,7 +240,11 @@ fn e2e_lsp_did_save_and_clean_shutdown() {
         }
     }
 
-    assert!(saw_progress, "expected $/progress notification from LSP");
+    assert!(saw_begin && saw_end, "expected $/progress begin+end from LSP");
+    assert_eq!(
+        show_message_count, 0,
+        "expected no window/showMessage popup on successful sync"
+    );
     let synced_path = remote.path().join("src/hello.txt");
     assert!(synced_path.exists(), "expected synced file at {:?}", synced_path);
     assert_eq!(fs::read_to_string(&synced_path).unwrap(), "hello from zed lsp\n");
@@ -279,4 +292,129 @@ fn e2e_lsp_did_save_and_clean_shutdown() {
         }
     };
     assert!(status.success(), "LSP exited with {:?}", status);
+}
+
+#[test]
+fn e2e_lsp_hot_reloads_on_external_config_edit() {
+    let local = TempDir::new().unwrap();
+    let remote1 = TempDir::new().unwrap();
+    let remote2 = TempDir::new().unwrap();
+    write_config(local.path(), remote1.path(), false);
+
+    fs::create_dir_all(local.path().join("src")).unwrap();
+    let file_a = local.path().join("src/a.txt");
+    let file_b = local.path().join("src/b.txt");
+    fs::write(&file_a, "first target\n").unwrap();
+    fs::write(&file_b, "second target\n").unwrap();
+
+    let mut child = Command::new(bin())
+        .arg("lsp")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+
+    let mut stdin = child.stdin.take().unwrap();
+    let stdout = child.stdout.take().unwrap();
+    let mut reader = BufReader::new(stdout);
+
+    send_lsp_msg(
+        &mut stdin,
+        &json!({
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "initialize",
+            "params": {
+                "rootUri": format!("file://{}", local.path().display()),
+                "capabilities": { "window": { "workDoneProgress": true } }
+            }
+        }),
+    );
+    let _ = read_lsp_msg(&mut reader).expect("initialize response");
+    send_lsp_msg(
+        &mut stdin,
+        &json!({ "jsonrpc": "2.0", "method": "initialized", "params": {} }),
+    );
+
+    // Save file_a -> remote1
+    send_lsp_msg(
+        &mut stdin,
+        &json!({
+            "jsonrpc": "2.0",
+            "method": "textDocument/didSave",
+            "params": { "textDocument": { "uri": format!("file://{}", file_a.display()) } }
+        }),
+    );
+    loop {
+        let msg = read_lsp_msg(&mut reader).unwrap();
+        if msg.get("method").and_then(|m| m.as_str()) == Some("window/workDoneProgress/create") {
+            let id = msg.get("id").cloned().unwrap();
+            send_lsp_msg(&mut stdin, &json!({ "jsonrpc": "2.0", "id": id, "result": null }));
+        } else if msg.get("method").and_then(|m| m.as_str()) == Some("$/progress")
+            && msg["params"]["value"]["kind"] == "end"
+        {
+            break;
+        }
+    }
+    assert!(remote1.path().join("src/a.txt").exists());
+
+    // Externally edit .zed/rsync.json (without sending didSave for rsync.json)
+    std::thread::sleep(Duration::from_millis(20));
+    write_config(local.path(), remote2.path(), false);
+
+    // Save file_b -> must hot-reload and sync to remote2
+    send_lsp_msg(
+        &mut stdin,
+        &json!({
+            "jsonrpc": "2.0",
+            "method": "textDocument/didSave",
+            "params": { "textDocument": { "uri": format!("file://{}", file_b.display()) } }
+        }),
+    );
+    loop {
+        let msg = read_lsp_msg(&mut reader).unwrap();
+        if msg.get("method").and_then(|m| m.as_str()) == Some("window/workDoneProgress/create") {
+            let id = msg.get("id").cloned().unwrap();
+            send_lsp_msg(&mut stdin, &json!({ "jsonrpc": "2.0", "id": id, "result": null }));
+        } else if msg.get("method").and_then(|m| m.as_str()) == Some("$/progress")
+            && msg["params"]["value"]["kind"] == "end"
+        {
+            break;
+        }
+    }
+    assert_eq!(
+        fs::read_to_string(remote2.path().join("src/b.txt")).unwrap(),
+        "second target\n"
+    );
+
+    send_lsp_msg(
+        &mut stdin,
+        &json!({ "jsonrpc": "2.0", "id": 99, "method": "shutdown", "params": null }),
+    );
+    loop {
+        let msg = read_lsp_msg(&mut reader).unwrap();
+        if msg.get("id") == Some(&json!(99)) {
+            break;
+        }
+    }
+    send_lsp_msg(
+        &mut stdin,
+        &json!({ "jsonrpc": "2.0", "method": "exit", "params": null }),
+    );
+    drop(stdin);
+
+    let wait_deadline = Instant::now() + Duration::from_secs(5);
+    let status = loop {
+        match child.try_wait().unwrap() {
+            Some(s) => break s,
+            None if Instant::now() < wait_deadline => std::thread::sleep(Duration::from_millis(50)),
+            None => {
+                let _ = child.kill();
+                let _ = child.wait();
+                panic!("LSP did not exit cleanly");
+            }
+        }
+    };
+    assert!(status.success());
 }
